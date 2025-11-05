@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Minimal Quiz</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:#ffffff;color:#000000}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
+    .card{width:100%;max-width:720px;background:#fff;color:#000;border:1px solid #e6e6e6;box-shadow:0 6px 18px rgba(0,0,0,0.06);border-radius:8px;padding:20px}
+    h1,h2{margin:0 0 12px;font-weight:700}
+    p{margin:0 0 12px}
+    .center{display:flex;align-items:center;justify-content:center}
+    .stack{display:flex;flex-direction:column;gap:10px}
+    button{appearance:none;border:1px solid #ccc;background:#f8f8f8;padding:10px 14px;border-radius:8px;font-weight:600;cursor:pointer}
+    button:hover{background:#efefef}
+    .btn-primary{background:#fafafa}
+    .btn-ghost{background:transparent;border:1px solid #ccc}
+    .btn-text{background:transparent;border:0;color:#000;padding:8px;font-weight:600;cursor:pointer}
+    .choices{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .choice{padding:12px;border:1px solid #ddd;border-radius:8px;text-align:left;cursor:pointer}
+    .choice.selected{outline:2px solid rgba(0,0,0,0.08)}
+    .meta{font-size:14px;color:#333}
+    .controls{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+    .modal{position:fixed;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.25);}
+    .modal .box{background:#fff;padding:16px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,0.12);max-width:90%;text-align:center}
+    .hide{display:none}
+    @media (max-width:520px){.card{padding:16px;border-radius:6px}.choices{gap:6px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="intro">
+      <h1>Are you ready?</h1>
+      <div class="center"><button id="introOk" class="btn-primary">OK</button></div>
+      <p class="meta center" id="timerDisplay" style="display:none;margin-top:10px;font-size:16px;font-weight:600"></p>
+    </div>
+
+    <div class="card hide" id="menu">
+      <h2>Sills pin dayy?</h2>
+      <p class="meta">Sile fese ina kee dachua 🥲</p>
+      <div class="stack"><div style="display:flex;gap:8px"><button id="btnYes">ohh</button><button id="btnNo" class="btn-ghost">ohon</button></div></div>
+    </div>
+
+    <div class="card hide" id="quiz" aria-hidden="true">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="meta">Question <span id="qIndex">1</span> / <span id="qTotal">0</span></div>
+      </div>
+      <div id="questionArea">
+        <div id="questionText" style="font-size:18px;font-weight:700;margin-bottom:8px">Question text</div>
+        <div class="choices" id="choices"></div>
+      </div>
+      <div class="controls"><button id="nextBtn" class="btn-primary">Next</button></div>
+    </div>
+
+    <div class="card hide" id="result">
+      <h2 id="resultScore">0 / 0</h2>
+      <p id="feedback" class="meta"></p>
+      <details style="margin-top:10px"><summary style="cursor:pointer">Review answers</summary><div id="reviewArea" style="margin-top:8px"></div></details>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button id="screenshotText" class="btn-text">daw screenshot lene naa kol</button><button id="homeBtn">Home</button></div>
+    </div>
+
+    <div id="introModal" class="modal hide" aria-hidden="true"><div class="box"><div id="introModalText">Naqal Maltos hee 😁</div></div></div>
+    <div id="ohonModal" class="modal hide" aria-hidden="true"><div class="box"><div style="margin-bottom:12px">Sill nee jaldi 😏</div><button id="ohonOk" class="btn-primary">Okay fine 😂</button></div></div>
+  </div>
+
+  <script>
+    const intro=document.getElementById('intro');const menu=document.getElementById('menu');const quiz=document.getElementById('quiz');const result=document.getElementById('result');const introOk=document.getElementById('introOk');const introModal=document.getElementById('introModal');const timerDisplay=document.getElementById('timerDisplay');const btnYes=document.getElementById('btnYes');const btnNo=document.getElementById('btnNo');const ohonModal=document.getElementById('ohonModal');const ohonOk=document.getElementById('ohonOk');const qIndexEl=document.getElementById('qIndex');const qTotalEl=document.getElementById('qTotal');const choicesEl=document.getElementById('choices');const questionText=document.getElementById('questionText');const nextBtn=document.getElementById('nextBtn');const resultScore=document.getElementById('resultScore');const feedback=document.getElementById('feedback');const reviewArea=document.getElementById('reviewArea');const screenshotText=document.getElementById('screenshotText');const homeBtn=document.getElementById('homeBtn');
+
+    let questions=[];let idx=0;let score=0;
+
+    function show(e){e.classList.remove('hide');e.setAttribute('aria-hidden','false');}function hide(e){e.classList.add('hide');e.setAttribute('aria-hidden','true');}
+
+    introOk.addEventListener('click',()=>{show(introModal);let t=5;timerDisplay.style.display='block';timerDisplay.textContent=`Starting in ${t}s...`;const cd=setInterval(()=>{t--;if(t>0)timerDisplay.textContent=`Starting in ${t}s...`;else{clearInterval(cd);hide(introModal);hide(intro);show(menu);timerDisplay.style.display='none';}},1000);});
+
+    btnYes.addEventListener('click',()=>{if(!questions.length){alert('No questions added yet.');return;}idx=0;score=0;hide(menu);show(quiz);renderQuestion();});
+    btnNo.addEventListener('click',()=>{show(ohonModal);});ohonOk.addEventListener('click',()=>{hide(ohonModal);});
+
+    function renderQuestion(){const q=questions[idx];qIndexEl.textContent=idx+1;qTotalEl.textContent=questions.length;questionText.textContent=q.q;choicesEl.innerHTML='';q.choices.forEach((c,i)=>{const d=document.createElement('div');d.className='choice';d.textContent=c;d.dataset.i=i;d.addEventListener('click',()=>selectAnswer(i,d));choicesEl.appendChild(d);});nextBtn.textContent=idx===questions.length-1?'Finish':'Next';}
+    function selectAnswer(i,el){document.querySelectorAll('.choice').forEach(c=>c.classList.remove('selected'));el.classList.add('selected');questions[idx]._user=i;}
+    nextBtn.addEventListener('click',()=>{if(typeof questions[idx]._user==='undefined'){alert('Please select an option');return;}if(questions[idx]._counted!==true){if(questions[idx]._user===questions[idx].answer)score++;questions[idx]._counted=true;}if(idx<questions.length-1){idx++;renderQuestion();}else finishQuiz();});
+
+    function finishQuiz(){hide(quiz);show(result);resultScore.textContent=`${score} / ${questions.length}`;if(score>=16){feedback.textContent='Congrats! Sils pin suk 😊';}else if(score>=10){feedback.textContent='adab chik sills pin suk';alert('adab chik sills pin suk');}else{feedback.textContent='sakhti silspinsuk';alert('sakhti silspinsuk');}reviewArea.innerHTML='';questions.forEach((q,i)=>{const w=document.createElement('div');w.style.padding='8px 0';w.style.borderBottom='1px solid #f1f1f1';const your=typeof q._user==='number'?q.choices[q._user]:'—';const ok=q._user===q.answer;w.innerHTML=`<strong>${i+1}. ${q.q}</strong><div>Your answer: ${your} ${ok?'✅':'❌'}</div><div>Correct answer: ${q.choices[q.answer]}</div>`;reviewArea.appendChild(w);});}
+
+    homeBtn.addEventListener('click',()=>{questions.forEach(q=>{delete q._user;delete q._counted;});score=0;idx=0;hide(result);show(menu);});screenshotText.addEventListener('click',()=>{alert('Use screenshot to save score.')});
+
+    window.loadQuestions=function(arr){if(!Array.isArray(arr))throw new Error('Expected array');for(const i of arr){if(typeof i.q!=='string'||!Array.isArray(i.choices)||typeof i.answer!=='number')throw new Error('Invalid question');}questions=arr.sort(()=>Math.random()-0.5);qTotalEl.textContent=questions.length;};
+
+    // all 20 questions (randomized at load)
+    loadQuestions([
+      {q:'Why are gold and silver used to make jewellery?',choices:['Because they are very cheap and easy to find.','Because they are heavy and look like metal pieces.','Because they are shiny, do not rust, and can be easily shaped.','Because they can melt quickly when kept in sunlight.'],answer:2},
+      {q:'Differentiate between roasting and calcination.',choices:['Roasting is boiling ores in oil, calcination is boiling in water.','Roasting is heating ore in air, calcination is heating ore without air.','Roasting means washing ores, calcination means mixing with acid.','Roasting means burning ores in coal, calcination means burning in gas.'],answer:1},
+      {q:'What is corrosion? How can it be prevented?',choices:['Corrosion is when metals shine more, prevented by washing with acid.','Corrosion is when metals get damaged by air or water, prevented by painting or oiling.','Corrosion is when metals turn magnetic, prevented by using copper coating.','Corrosion is when metals expand in heat, prevented by cooling with water.'],answer:1},
+      {q:'Write a short note on extraction of metals.',choices:['Extraction means melting ores to remove all gases and liquids.','Extraction means mixing ores with other metals for refining.','Extraction means taking out metals from ores by cleaning, heating, and refining.','Extraction means dissolving ores in acids for better texture.'],answer:2},
+      {q:'Differentiate between minerals and ores with examples.',choices:['Minerals are always liquids, ores are always gases found in rocks.','Minerals are natural substances in earth; ores are minerals from which metals are taken, like bauxite for aluminium.','Minerals are used for food, ores are used for decoration purposes.','Minerals are shiny materials, ores are dull materials found in soil.'],answer:1},
+      {q:'Define mineral, ore, and gangue.',choices:['Mineral: valuable element; Ore: waste rock; Gangue: pure metal.','Mineral: rock made of gas; Ore: mineral found in wood; Gangue: mixed soil.','Mineral: natural substance in earth; Ore: mineral from which metal is extracted; Gangue: useless material with ore.','Mineral: metal powder; Ore: molten mixture; Gangue: burnt remains.'],answer:2},
+      {q:'What is enrichment of ores?',choices:['Enrichment means burning ores to increase temperature evenly.','Enrichment means adding water to make ores heavier and purer.','Enrichment means removing unwanted gangue from ore before extracting metal.','Enrichment means cooling ores in air before they are used for refining.'],answer:2},
+      {q:'Name two methods of refining of metals.',choices:['Filtering and freezing.','Distillation and electrolysis.','Boiling and bleaching.','Washing and compressing.'],answer:1},
+      {q:'Why is zinc used in galvanisation?',choices:['Zinc covers iron and stops it from rusting.','Zinc melts and changes the colour of iron.','Zinc makes iron harder to bend and shape.','Zinc gives iron a shiny but weaker surface.'],answer:0},
+      {q:'How does painting protect iron from rusting?',choices:['Painting mixes with iron to form a new stronger layer.','Painting makes a layer so air and water can’t touch iron.','Painting removes oxygen from the surface permanently.','Painting makes iron waterproof and heatproof at once.'],answer:1},
+      {q:'Write any one method to prevent corrosion of metals.',choices:['Cleaning the metal with acid daily.','Applying oil or grease on metals.','Mixing the metal with salt water regularly.','Heating the metal under open air for hours.'],answer:1},
+      {q:'State one property that makes gold suitable for ornaments.',choices:['Gold is very hard and breaks easily.','Gold changes colour in hot air quickly.','Gold is soft and can be shaped easily.','Gold rusts fast and turns brown in days.'],answer:2},
+      {q:'What is gangue? Why is its removal necessary?',choices:['Gangue is the useful metal in ore; removal is needed to waste metal.','Gangue is the waste in ore; removal is needed to get pure metal.','Gangue is the water in ore; removal is needed to dry the ore.','Gangue is a type of gas in ore; removal is needed for safety.'],answer:1},
+      {q:'Name any one method used for the extraction of highly reactive metals.',choices:['Roasting in open air.','Leaching with water solution.','Electrolysis.','Heating with charcoal.'],answer:2},
+      {q:'What is the chemical formula for rust?',choices:['FeO·H₂O','Fe₃O₄','Fe₂O₃·xH₂O','Fe₂S₃'],answer:2},
+      {q:'Why is silver used for making coins and utensils?',choices:['Silver is dull and absorbs water easily.','Silver is shiny and doesn’t rust easily.','Silver quickly melts at room temperature.','Silver reacts badly with food and spoils it.'],answer:1},
+      {q:'Which process is used for purifying copper?',choices:['Distillation.','Electrolysis.','Fractional crystallization.','Oxidative roasting.'],answer:1},
+      {q:'Name any two ores of iron.',choices:['Hematite and magnetite.','Quartz and mica.','Bauxite and chalcopyrite.','Galena and sphalerite.'],answer:0},
+      {q:'What happens during roasting of sulphide ores?',choices:['Ore is cooled in vacuum and turns liquid.','Ore is dissolved in water and forms salts.','Ore is heated in air; sulphides turn to oxides.','Ore is frozen and cracks into pieces.'],answer:2},
+      {q:'State one difference between enrichment and refining of ores.',choices:['Enrichment removes gangue before getting metal; refining makes the metal pure after extraction.','Enrichment is done after refining; refining is done before enrichment.','Enrichment turns metal into gas; refining turns gas into metal.','Enrichment always uses electricity; refining never uses electricity.'],answer:0}
+    ]);
+  </script>
+</body>
+</html>
